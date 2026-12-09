@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { DEFAULT_RESUME, TEMPLATES, ResumeData } from "@/lib/data";
-import { scoreResume, type ResumeScore } from "@/lib/resumeParser";
+import { scoreResume, improveResume, type ResumeScore } from "@/lib/resumeParser";
 import Link from "next/link";
 
 export default function EditorClient() {
@@ -15,6 +15,7 @@ export default function EditorClient() {
   const [data, setData] = useState<ResumeData>(DEFAULT_RESUME);
   const [isPremium] = useState(false);
   const [scoreData, setScoreData] = useState<ResumeScore | null>(null);
+  const [improving, setImproving] = useState(false);
 
   useEffect(() => {
     if (imported === "1") {
@@ -57,6 +58,16 @@ export default function EditorClient() {
     alert("Generating ATS-friendly PDF... (Premium feature)");
   };
 
+  const handleImprove = () => {
+    setImproving(true);
+    setTimeout(() => {
+      const improved = improveResume(data);
+      setData(improved);
+      setImproving(false);
+      alert("AI improvements applied! Review the updated summary and bullets.");
+    }, 600);
+  };
+
   const updatePersonal = (field: string, value: string) => {
     setData((prev) => ({
       ...prev,
@@ -85,6 +96,13 @@ export default function EditorClient() {
           <Link href="/upload" className="px-4 py-2 border rounded-lg hover:bg-gray-50 text-sm">
             Upload Resume
           </Link>
+          <button
+            onClick={handleImprove}
+            disabled={improving}
+            className="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 text-sm disabled:opacity-60"
+          >
+            {improving ? "Improving…" : "Improve with AI (Free)"}
+          </button>
           <button onClick={saveDraft} className="px-4 py-2 border rounded-lg hover:bg-gray-50 text-sm">
             Save Draft
           </button>
@@ -97,7 +115,6 @@ export default function EditorClient() {
         </div>
       </div>
 
-      {/* Score + AI Suggestions */}
       {scoreData && (
         <div className="mb-6 grid md:grid-cols-3 gap-4">
           <div className="bg-white border rounded-2xl p-5 flex items-center gap-4">
