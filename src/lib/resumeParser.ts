@@ -9,91 +9,108 @@ const SKILL_KEYWORDS = [
 ];
 
 export function extractFromText(text: string): ResumeData {
+  // Normalize whitespace so PDF extraction is more reliable
+  const cleanText = text.replace(/\s+/g, " ").trim();
   const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-  const fullText = text.toLowerCase();
 
-  // Email
-  const emailMatch = text.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
-  const email = emailMatch ? emailMatch[0] : "";
+  const email = extractEmail(cleanText);
+  const phone = extractPhone(cleanText);
+  const name = extractName(lines, cleanText, email, phone);
+  const linkedin = extractLinkedIn(cleanText);
 
-  // Phone (supports Indian +91 and US formats)
-  const phoneMatch = text.match(/(\+91[-\s]?)?[6-9]\d{9}|(\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/);
-  const phone = phoneMatch ? phoneMatch[0] : "";
+  const fullLower = cleanText.toLowerCase();
 
-  // Improved Name extraction
-  let name = extractName(lines, email, phone);
-
-  // Skills
   const foundSkills = new Set<string>();
   for (const skill of SKILL_KEYWORDS) {
-    if (fullText.includes(skill.toLowerCase())) {
-      foundSkills.add(skill);
-    }
+    if (fullLower.includes(skill.toLowerCase())) foundSkills.add(skill);
   }
 
   const skillsSection = extractSection(text, ["skills", "technical skills", "core competencies", "technologies"]);
   if (skillsSection) {
-    const extra = skillsSection
-      .split(/[,\u2022\n\-\|]/)
+    skillsSection
+      .split(/[,\u2022\n\-|]/)
       .map(s => s.trim())
-      .filter(s => s.length > 1 && s.length < 35 && !s.toLowerCase().includes("skill"));
-    extra.forEach(s => foundSkills.add(s));
+      .filter(s => s.length > 1 && s.length < 35)
+      .forEach(s => foundSkills.add(s));
   }
 
-  // Summary
-  const summary = extractSection(text, ["summary", "professional summary", "objective", "profile", "about"]) || "";
-
-  // Experience
+  const summary = extractSection(text, ["summary", "professional summary", "objective", "profile", "about me"]) || "";
   const experienceText = extractSection(text, ["experience", "work experience", "professional experience", "employment", "work history"]);
   const experience = parseExperience(experienceText || "");
-
-  // Education
   const educationText = extractSection(text, ["education", "academic", "qualifications"]);
   const education = parseEducation(educationText || "");
 
   return {
     personal: {
       name: name || "Your Name",
-      email,
-      phone,
+      email: email || "",
+      phone: phone || "",
       location: "",
-      linkedin: extractLinkedIn(text),
+      linkedin,
     },
-    summary: summary.slice(0, 600),
+    summary: summary.slice(0, 700),
     experience: experience.length ? experience : [{ title: "", company: "", location: "", startDate: "", endDate: "", bullets: [] }],
     education: education.length ? education : [{ degree: "", institution: "", year: "" }],
     skills: Array.from(foundSkills).slice(0, 25),
   };
 }
 
-function extractName(lines: string[], email: string, phone: string): string {
-  const skipPatterns = /email|phone|mobile|address|resume|curriculum|cv|objective|summary|profile|linkedin|github|www\.|http/i;
+function extractEmail(text: string): string {
+  const match = text.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
+  return match ? match[0] : "";
+}
 
-  for (const line of lines.slice(0, 12)) {
-    if (line.length < 4 || line.length > 50) continue;
-    if (line.includes("@") || line.includes(email)) continue;
-    if (phone && line.includes(phone.replace(/\s/g, ""))) continue;
-    if (/\d{5,}/.test(line)) continue; // long numbers
-    if (skipPatterns.test(line)) continue;
-    // Prefer lines that look like names (2-4 words, mostly letters)
-    const words = line.split(/\s+/);
-    if (words.length >= 2 && words.length <= 5 && words.every(w => /^[A-Za-z.'-]+$/.test(w))) {
-      return line;
-    }
-  }
-
-  // Fallback: first non-skipped line
-  for (const line of lines.slice(0, 6)) {
-    if (line.length > 3 && line.length < 40 && !line.includes("@") && !skipPatterns.test(line)) {
-      return line;
-    }
+function extractPhone(text: string): string {
+  // Indian mobile, international, and general patterns
+  const patterns = [
+    /\+91[\s-]?[6-9]\d{9}/,
+    /[6-9]\d{9}/,
+    /\+\d{1,3}[\s-]?\(?\d{2,4}\)?[\s-]?\d{3,4}[\s-]?\d{3,4}/,
+    /\(\d{3}\)[\s-]?\d{3}[\s-]?\d{4}/,
+    /\d{3}[\s.-]\d{3}[\s.-]\d{4}/,
+  ];
+  for (const p of patterns) {
+    const m = text.match(p);
+    if (m) return m[0].replace(/\s+/g, " ").trim();
   }
   return "";
 }
 
+function extractName(lines: string[], fullText: string, email: string, phone: string): string {
+  const bad = /email|phone|mobile|tel|address|resume|curriculum|vitae|cv|objective|summary|profile|linkedin|github|portfolio|www\.|http|skills|experience|education/i;
+
+  // 1. Explicit "Name:" patterns
+  const nameLabel = fullText.match(/(?:name|full name)[:\s]+([A-Z][a-zA-Z.'\- ]{2,40})/i);
+  if (nameLabel) return nameLabel[1].trim();
+
+  // 2. First few lines that look like a person’s name
+  for (const line of lines.slice(0, 15)) {
+    if (line.length < 3 || line.length > 45) continue;
+    if (bad.test(line)) continue;
+    if (email && line.includes(email.split("@")[0])) continue;
+    if (phone && line.replace(/\s/g, "").includes(phone.replace(/\s/g, "").slice(-8))) continue;
+    if (/\d{4,}/.test(line)) continue;
+
+    const words = line.split(/\s+/).filter(Boolean);
+    if (words.length >= 2 && words.length <= 4) {
+      const looksLikeName = words.every(w => /^[A-Z][a-zA-Z.'-]{1,}$/.test(w) || /^[A-Z]{2,}$/.test(w));
+      if (looksLikeName) return line;
+    }
+  }
+
+  // 3. Fallback: first short capitalized line
+  for (const line of lines.slice(0, 8)) {
+    if (line.length >= 4 && line.length <= 35 && !bad.test(line) && !line.includes("@") && !/\d{5}/.test(line)) {
+      return line;
+    }
+  }
+
+  return "";
+}
+
 function extractLinkedIn(text: string): string {
-  const match = text.match(/linkedin\.com\/in\/[a-zA-Z0-9-]+/i);
-  return match ? match[0] : "";
+  const m = text.match(/linkedin\.com\/in\/[a-zA-Z0-9_-]+/i);
+  return m ? m[0] : "";
 }
 
 function extractSection(text: string, headings: string[]): string {
@@ -102,8 +119,8 @@ function extractSection(text: string, headings: string[]): string {
     const idx = lower.indexOf(heading);
     if (idx !== -1) {
       const after = text.slice(idx + heading.length);
-      const nextHeading = after.search(/\n[A-Z][A-Za-z ]{2,25}\n/);
-      return (nextHeading > 0 ? after.slice(0, nextHeading) : after).trim();
+      const next = after.search(/\n[A-Z][A-Za-z ]{2,25}\n/);
+      return (next > 0 ? after.slice(0, next) : after).trim();
     }
   }
   return "";
@@ -111,7 +128,7 @@ function extractSection(text: string, headings: string[]): string {
 
 function parseExperience(section: string) {
   if (!section) return [];
-  const blocks = section.split(/\n\s*\n/).filter(b => b.trim().length > 15);
+  const blocks = section.split(/\n\s*\n/).filter(b => b.trim().length > 12);
   return blocks.slice(0, 5).map(block => {
     const lines = block.split("\n").map(l => l.trim()).filter(Boolean);
     const first = lines[0] || "";
@@ -122,22 +139,19 @@ function parseExperience(section: string) {
       location: "",
       startDate: "",
       endDate: "",
-      bullets: lines.slice(1).filter(l => l.length > 15).map(l => l.replace(/^[\u2022\-\s\d.]+/, "")),
+      bullets: lines.slice(1).filter(l => l.length > 12).map(l => l.replace(/^[\u2022\-\s\d.]+/, "")),
     };
   });
 }
 
 function parseEducation(section: string) {
   if (!section) return [];
-  const lines = section.split("\n").map(l => l.trim()).filter(Boolean);
-  return lines.slice(0, 4).map(line => ({
+  return section.split("\n").map(l => l.trim()).filter(Boolean).slice(0, 4).map(line => ({
     degree: line,
     institution: "",
     year: "",
   }));
 }
-
-// --- Scoring & AI Suggestions ---
 
 export type ResumeScore = {
   score: number;
@@ -149,57 +163,74 @@ export function scoreResume(data: ResumeData): ResumeScore {
   let score = 0;
   const suggestions: string[] = [];
 
-  // Name
-  if (data.personal.name && data.personal.name !== "Your Name" && data.personal.name.length > 2) {
-    score += 10;
-  } else {
-    suggestions.push("Add your full name at the top of the resume.");
-  }
+  if (data.personal.name && data.personal.name !== "Your Name" && data.personal.name.length > 2) score += 12;
+  else suggestions.push("Add your full name.");
 
-  // Contact
-  if (data.personal.email) score += 10; else suggestions.push("Include a professional email address.");
-  if (data.personal.phone) score += 8; else suggestions.push("Add a phone number.");
-  if (data.personal.linkedin) score += 5; else suggestions.push("Add your LinkedIn profile URL.");
+  if (data.personal.email) score += 12; else suggestions.push("Add a professional email.");
+  if (data.personal.phone) score += 10; else suggestions.push("Add a phone number.");
+  if (data.personal.linkedin) score += 6; else suggestions.push("Add your LinkedIn URL.");
 
-  // Summary
-  if (data.summary && data.summary.length > 80) {
-    score += 15;
-  } else {
-    suggestions.push("Write a stronger professional summary (3–5 sentences highlighting your value).");
-  }
+  if (data.summary && data.summary.length > 100) score += 15;
+  else suggestions.push("Write a stronger 3–5 sentence summary.");
 
-  // Skills
   if (data.skills.length >= 8) score += 15;
-  else if (data.skills.length >= 4) score += 8;
-  else suggestions.push("List more relevant technical and soft skills (aim for 8+)." );
+  else suggestions.push("Add more relevant skills (aim for 8+).");
 
-  // Experience
-  const hasRealExp = data.experience.some(e => e.title || e.company);
-  if (hasRealExp) {
-    score += 20;
-    const hasBullets = data.experience.some(e => e.bullets.length >= 2);
-    if (hasBullets) score += 10;
-    else suggestions.push("Add quantified achievement bullets under each role (e.g. ‘Improved performance by 40%’).");
+  const hasExp = data.experience.some(e => e.title || e.company);
+  if (hasExp) {
+    score += 18;
+    if (data.experience.some(e => e.bullets.length >= 2)) score += 8;
+    else suggestions.push("Add achievement bullets with numbers under each job.");
   } else {
-    suggestions.push("Add your work experience with company names and achievements.");
+    suggestions.push("Add your work experience.");
   }
 
-  // Education
-  if (data.education.some(e => e.degree)) score += 7;
-  else suggestions.push("Include your education details.");
+  if (data.education.some(e => e.degree)) score += 6;
+  else suggestions.push("Include education.");
 
   score = Math.min(100, score);
+  const grade = score >= 85 ? "Excellent" : score >= 70 ? "Good" : score >= 50 ? "Average" : "Needs Work";
 
-  let grade = "Needs Work";
-  if (score >= 85) grade = "Excellent";
-  else if (score >= 70) grade = "Good";
-  else if (score >= 50) grade = "Average";
-
-  // AI-style improvement tips
-  if (score < 80) {
-    suggestions.push("Use strong action verbs (Led, Built, Optimized, Delivered) in your bullets.");
-    suggestions.push("Tailor the summary and skills to the job description for better ATS matching.");
+  if (score < 85) {
+    suggestions.push("Use strong action verbs (Led, Built, Optimized, Delivered).");
+    suggestions.push("Quantify results wherever possible (%, numbers, time saved).");
   }
 
-  return { score, grade, suggestions: suggestions.slice(0, 6) };
+  return { score, grade, suggestions: suggestions.slice(0, 7) };
+}
+
+// One-click free AI-style improvements (rule-based)
+export function improveResume(data: ResumeData): ResumeData {
+  const improved = { ...data, personal: { ...data.personal }, experience: data.experience.map(e => ({ ...e, bullets: [...e.bullets] })) };
+
+  // Improve summary
+  if (improved.summary && improved.summary.length > 40) {
+    let s = improved.summary.trim();
+    if (!/^(Results|Experienced|Senior|Passionate|Skilled)/i.test(s)) {
+      s = "Results-driven professional with " + s.charAt(0).toLowerCase() + s.slice(1);
+    }
+    if (!s.endsWith(".")) s += ".";
+    improved.summary = s;
+  } else if (!improved.summary) {
+    improved.summary = "Results-driven professional seeking to leverage skills and experience to deliver impact in a new role.";
+  }
+
+  // Strengthen bullets
+  improved.experience = improved.experience.map(job => ({
+    ...job,
+    bullets: job.bullets.map(b => {
+      let bullet = b.trim();
+      if (!bullet) return bullet;
+      if (!/^(Led|Built|Developed|Improved|Optimized|Delivered|Managed|Designed|Implemented|Created|Increased|Reduced)/i.test(bullet)) {
+        bullet = "Delivered " + bullet.charAt(0).toLowerCase() + bullet.slice(1);
+      }
+      if (!bullet.endsWith(".")) bullet += ".";
+      return bullet;
+    }),
+  }));
+
+  // Clean skills
+  improved.skills = improved.skills.map(s => s.trim()).filter(Boolean);
+
+  return improved;
 }
