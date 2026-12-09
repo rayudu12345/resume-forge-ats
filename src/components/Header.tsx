@@ -18,6 +18,9 @@ export function Header() {
           <Link href="/templates" className={pathname === "/templates" ? "text-blue-600" : "hover:text-slate-900"}>
             Templates
           </Link>
+          <Link href="/upload" className={pathname === "/upload" ? "text-blue-600" : "hover:text-slate-900"}>
+            Upload Resume
+          </Link>
           <Link href="/pricing" className={pathname === "/pricing" ? "text-blue-600" : "hover:text-slate-900"}>
             Pricing
           </Link>
