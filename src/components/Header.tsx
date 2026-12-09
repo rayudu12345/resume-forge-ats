@@ -14,25 +14,15 @@ export function Header() {
           ResumeForge
         </Link>
 
-        <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-slate-600">
-          <Link href="/templates" className={pathname === "/templates" ? "text-blue-600" : "hover:text-slate-900"}>
-            Templates
-          </Link>
-          <Link href="/upload" className={pathname === "/upload" ? "text-blue-600" : "hover:text-slate-900"}>
-            Upload Resume
-          </Link>
-          <Link href="/pricing" className={pathname === "/pricing" ? "text-blue-600" : "hover:text-slate-900"}>
-            Pricing
-          </Link>
-          <Link href="/dashboard" className={pathname === "/dashboard" ? "text-blue-600" : "hover:text-slate-900"}>
-            Dashboard
-          </Link>
+        <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600">
+          <Link href="/templates" className={pathname === "/templates" ? "text-blue-600" : "hover:text-slate-900"}>Templates</Link>
+          <Link href="/upload" className={pathname === "/upload" ? "text-blue-600" : "hover:text-slate-900"}>Upload</Link>
+          <Link href="/jd-match" className={pathname === "/jd-match" ? "text-blue-600" : "hover:text-slate-900"}>JD Match</Link>
+          <Link href="/cover-letter" className={pathname === "/cover-letter" ? "text-blue-600" : "hover:text-slate-900"}>Cover Letter</Link>
+          <Link href="/dashboard" className={pathname === "/dashboard" ? "text-blue-600" : "hover:text-slate-900"}>Dashboard</Link>
         </nav>
 
-        <Link
-          href="/editor"
-          className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium shadow-sm"
-        >
+        <Link href="/editor" className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium shadow-sm">
           Build Resume
         </Link>
       </div>
