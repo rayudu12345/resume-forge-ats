@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { DEFAULT_RESUME, TEMPLATES, ResumeData } from "@/lib/data";
-import { scoreResume, improveResume, type ResumeScore } from "@/lib/resumeParser";
+import { scoreResume, improveResume, isPremiumUser, type ResumeScore } from "@/lib/resumeParser";
 import Link from "next/link";
 
 export default function EditorClient() {
@@ -13,35 +13,31 @@ export default function EditorClient() {
   const template = TEMPLATES.find((t) => t.id === templateId) || TEMPLATES[0];
 
   const [data, setData] = useState<ResumeData>(DEFAULT_RESUME);
-  const [isPremium] = useState(false);
+  const [isPremium, setIsPremium] = useState(false);
   const [scoreData, setScoreData] = useState<ResumeScore | null>(null);
   const [improving, setImproving] = useState(false);
 
   useEffect(() => {
+    let loaded = DEFAULT_RESUME;
     if (imported === "1") {
       const importedData = localStorage.getItem("imported-resume");
       if (importedData) {
-        try {
-          const parsed = JSON.parse(importedData);
-          setData(parsed);
-          setScoreData(scoreResume(parsed));
-          return;
-        } catch {}
+        try { loaded = JSON.parse(importedData); } catch {}
+      }
+    } else {
+      const saved = localStorage.getItem("resume-draft");
+      if (saved) {
+        try { loaded = JSON.parse(saved); } catch {}
       }
     }
-
-    const saved = localStorage.getItem("resume-draft");
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        setData(parsed);
-        setScoreData(scoreResume(parsed));
-      } catch {}
-    }
+    setData(loaded);
+    setScoreData(scoreResume(loaded));
+    setIsPremium(isPremiumUser(loaded.personal.email));
   }, [imported]);
 
   useEffect(() => {
     setScoreData(scoreResume(data));
+    setIsPremium(isPremiumUser(data.personal.email));
   }, [data]);
 
   const saveDraft = () => {
@@ -55,7 +51,7 @@ export default function EditorClient() {
       window.location.href = "/pricing";
       return;
     }
-    alert("Generating ATS-friendly PDF... (Premium feature)");
+    alert("Premium download enabled. In production this would generate the PDF.");
   };
 
   const handleImprove = () => {
@@ -64,8 +60,8 @@ export default function EditorClient() {
       const improved = improveResume(data);
       setData(improved);
       setImproving(false);
-      alert("AI improvements applied! Review the updated summary and bullets.");
-    }, 600);
+      alert("Improvements applied. Review the cleaned bullets and summary.");
+    }, 500);
   };
 
   const updatePersonal = (field: string, value: string) => {
@@ -95,7 +91,7 @@ export default function EditorClient() {
           <h1 className="text-2xl font-bold">Resume Editor</h1>
           <p className="text-sm text-gray-500">
             Template: <span className="font-medium">{template.name}</span>
-            {!template.isFree && <span className="ml-2 text-amber-600">(Premium)</span>}
+            {isPremium && <span className="ml-2 text-emerald-600 font-medium">Premium</span>}
             {imported === "1" && <span className="ml-2 text-emerald-600">(Imported)</span>}
           </p>
         </div>
@@ -108,7 +104,7 @@ export default function EditorClient() {
             disabled={improving}
             className="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 text-sm disabled:opacity-60"
           >
-            {improving ? "Improving…" : "Improve with AI (Free)"}
+            {improving ? "Improving…" : "Improve with AI"}
           </button>
           <button onClick={saveDraft} className="px-4 py-2 border rounded-lg hover:bg-gray-50 text-sm">
             Save Draft
@@ -134,9 +130,9 @@ export default function EditorClient() {
             </div>
           </div>
           <div className="md:col-span-2 bg-white border rounded-2xl p-5">
-            <p className="font-semibold text-slate-900 mb-2">AI Improvement Suggestions</p>
+            <p className="font-semibold text-slate-900 mb-2">Suggestions</p>
             {scoreData.suggestions.length === 0 ? (
-              <p className="text-sm text-emerald-700">Great job! Your resume looks strong.</p>
+              <p className="text-sm text-emerald-700">Looks strong.</p>
             ) : (
               <ul className="text-sm text-slate-700 space-y-1">
                 {scoreData.suggestions.map((s, i) => (
@@ -149,7 +145,6 @@ export default function EditorClient() {
       )}
 
       <div className="grid lg:grid-cols-2 gap-8">
-        {/* Editor */}
         <div className="bg-white rounded-2xl border p-6 space-y-6">
           <h2 className="font-semibold text-lg">Personal Information</h2>
           <div className="grid grid-cols-2 gap-4">
@@ -179,32 +174,25 @@ export default function EditorClient() {
           </div>
         </div>
 
-        {/* Attractive ATS Preview */}
         <div className="bg-white rounded-2xl border shadow-sm overflow-hidden">
           <div className="bg-slate-900 text-white px-8 py-6">
             <h2 className="text-2xl font-semibold tracking-tight">{data.personal.name || "Your Name"}</h2>
             {contactParts.length > 0 && (
-              <p className="text-slate-300 text-sm mt-1.5">
-                {contactParts.join("  ·  ")}
-              </p>
+              <p className="text-slate-300 text-sm mt-1.5">{contactParts.join("  ·  ")}</p>
             )}
           </div>
 
           <div className="p-8 font-serif text-[13.5px] leading-relaxed text-slate-800">
             {data.summary && (
               <section className="mb-6">
-                <h3 className="text-xs font-bold uppercase tracking-widest text-slate-500 border-b border-slate-200 pb-1 mb-3">
-                  Summary
-                </h3>
+                <h3 className="text-xs font-bold uppercase tracking-widest text-slate-500 border-b border-slate-200 pb-1 mb-3">Summary</h3>
                 <p className="text-slate-700">{data.summary}</p>
               </section>
             )}
 
-            {data.experience.some(j => j.title || j.company) && (
+            {data.experience.some(j => j.title || j.company || j.bullets.length) && (
               <section className="mb-6">
-                <h3 className="text-xs font-bold uppercase tracking-widest text-slate-500 border-b border-slate-200 pb-1 mb-3">
-                  Experience
-                </h3>
+                <h3 className="text-xs font-bold uppercase tracking-widest text-slate-500 border-b border-slate-200 pb-1 mb-3">Experience</h3>
                 {data.experience.map((job, i) => (
                   <div key={i} className="mb-4 last:mb-0">
                     <div className="flex justify-between items-baseline">
@@ -234,9 +222,7 @@ export default function EditorClient() {
 
             {data.education.some(e => e.degree) && (
               <section className="mb-6">
-                <h3 className="text-xs font-bold uppercase tracking-widest text-slate-500 border-b border-slate-200 pb-1 mb-3">
-                  Education
-                </h3>
+                <h3 className="text-xs font-bold uppercase tracking-widest text-slate-500 border-b border-slate-200 pb-1 mb-3">Education</h3>
                 {data.education.map((edu, i) => (
                   <p key={i} className="text-slate-700 mb-1">
                     <span className="font-medium">{edu.degree}</span>
@@ -249,9 +235,7 @@ export default function EditorClient() {
 
             {data.skills.length > 0 && (
               <section>
-                <h3 className="text-xs font-bold uppercase tracking-widest text-slate-500 border-b border-slate-200 pb-1 mb-3">
-                  Skills
-                </h3>
+                <h3 className="text-xs font-bold uppercase tracking-widest text-slate-500 border-b border-slate-200 pb-1 mb-3">Skills</h3>
                 <p className="text-slate-700">{data.skills.join(" · ")}</p>
               </section>
             )}
@@ -262,11 +246,7 @@ export default function EditorClient() {
       {!isPremium && (
         <div className="mt-8 bg-amber-50 border border-amber-200 rounded-xl p-4 text-center">
           <p className="text-amber-800">
-            You are on the Free plan.{" "}
-            <Link href="/pricing" className="font-semibold underline">
-              Upgrade to Premium
-            </Link>{" "}
-            to unlock downloads and all templates.
+            Free plan. <Link href="/pricing" className="font-semibold underline">Upgrade</Link> to unlock downloads and all templates.
           </p>
         </div>
       )}
