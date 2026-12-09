@@ -9,6 +9,8 @@ const SKILL_KEYWORDS = [
   "Redux", "Ant Design", "Material UI", "Jest", "Firebase", "Axios"
 ];
 
+const STRONG_VERBS = ["led", "architected", "delivered", "optimized", "scaled", "drove", "reduced", "increased", "implemented", "mentored", "built", "designed", "improved", "managed", "created"];
+
 export function extractFromText(text: string): ResumeData {
   const cleanText = text.replace(/\s+/g, " ").trim();
   const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
@@ -132,34 +134,46 @@ export function scoreResume(data: ResumeData): ResumeScore {
   let score = 0;
   const suggestions: string[] = [];
 
-  if (data.personal.name && data.personal.name !== "Your Name" && data.personal.name.length > 2) score += 12;
+  if (data.personal.name && data.personal.name !== "Your Name" && data.personal.name.length > 2) score += 10;
   else suggestions.push("Add your full name.");
-  if (data.personal.email) score += 12; else suggestions.push("Add a professional email.");
-  if (data.personal.phone) score += 10; else suggestions.push("Add a phone number.");
-  if (data.personal.linkedin) score += 6; else suggestions.push("Add your LinkedIn URL.");
+  if (data.personal.email) score += 10; else suggestions.push("Add a professional email.");
+  if (data.personal.phone) score += 8; else suggestions.push("Add a phone number.");
+  if (data.personal.linkedin) score += 5; else suggestions.push("Add your LinkedIn URL.");
 
-  if (data.summary && data.summary.length > 100) score += 15;
-  else suggestions.push("Write a stronger 3–5 sentence summary.");
+  if (data.summary && data.summary.length > 120) score += 12;
+  else suggestions.push("Write a stronger 3–5 sentence summary with impact.");
 
-  if (data.skills.length >= 8) score += 15;
-  else suggestions.push("Add more relevant skills (aim for 8+).");
+  if (data.skills.length >= 10) score += 12;
+  else if (data.skills.length >= 6) score += 8;
+  else suggestions.push("Add more relevant technical skills (aim for 10+).");
 
   const hasExp = data.experience.some(e => e.title || e.company || e.bullets.length);
   if (hasExp) {
-    score += 18;
-    if (data.experience.some(e => e.bullets.length >= 2)) score += 8;
-    else suggestions.push("Add clean achievement bullets under each role.");
-  } else suggestions.push("Add your work experience.");
+    score += 15;
+    const allBullets = data.experience.flatMap(e => e.bullets);
+    if (allBullets.length >= 6) score += 8;
+    else suggestions.push("Add more achievement bullets under each role.");
+
+    const hasStrongVerb = allBullets.some(b => STRONG_VERBS.some(v => b.toLowerCase().startsWith(v)));
+    if (hasStrongVerb) score += 8;
+    else suggestions.push("Start bullets with strong action verbs (Led, Optimized, Delivered, Scaled).");
+
+    const hasNumber = allBullets.some(b => /\d+%|\d+\+|\d{2,}/.test(b));
+    if (hasNumber) score += 8;
+    else suggestions.push("Quantify results with numbers, percentages, or metrics.");
+  } else suggestions.push("Add your work experience with quantified achievements.");
 
   if (data.education.some(e => e.degree)) score += 6;
   else suggestions.push("Include education.");
 
   score = Math.min(100, score);
-  const grade = score >= 85 ? "Excellent" : score >= 70 ? "Good" : score >= 50 ? "Average" : "Needs Work";
+  const grade = score >= 90 ? "Excellent" : score >= 75 ? "Good" : score >= 55 ? "Average" : "Needs Work";
 
-  if (score < 85) suggestions.push("Keep bullets short, action-oriented, and quantified.");
+  if (score < 90) {
+    suggestions.push("Use AI Improve to rewrite for maximum ATS score and interview callbacks.");
+  }
 
-  return { score, grade, suggestions: suggestions.slice(0, 6) };
+  return { score, grade, suggestions: suggestions.slice(0, 7) };
 }
 
 export function improveResume(data: ResumeData): ResumeData {
@@ -180,43 +194,32 @@ export function improveResume(data: ResumeData): ResumeData {
   return improved;
 }
 
-// Apply a specific suggestion with one click
 export function applySuggestion(data: ResumeData, suggestion: string): ResumeData {
   const updated = JSON.parse(JSON.stringify(data)) as ResumeData;
   const lower = suggestion.toLowerCase();
 
   if (lower.includes("full name")) {
-    if (!updated.personal.name || updated.personal.name === "Your Name") {
-      updated.personal.name = "Your Full Name";
-    }
+    if (!updated.personal.name || updated.personal.name === "Your Name") updated.personal.name = "Your Full Name";
   }
-
   if (lower.includes("email")) {
     if (!updated.personal.email) updated.personal.email = "you@email.com";
   }
-
   if (lower.includes("phone")) {
     if (!updated.personal.phone) updated.personal.phone = "+91 00000 00000";
   }
-
   if (lower.includes("linkedin")) {
     if (!updated.personal.linkedin) updated.personal.linkedin = "linkedin.com/in/yourprofile";
   }
-
   if (lower.includes("summary")) {
     if (!updated.summary || updated.summary.length < 80) {
-      updated.summary = "Results-driven professional with strong experience delivering scalable solutions. Skilled in modern technologies and focused on measurable impact, code quality, and cross-functional collaboration.";
+      updated.summary = "Results-driven professional with a track record of delivering high-impact solutions. Skilled in modern technologies and focused on measurable outcomes, code quality, and cross-functional collaboration.";
     }
   }
-
   if (lower.includes("skills")) {
-    const defaults = ["JavaScript", "TypeScript", "React", "Next.js", "Node.js", "SQL", "Git", "Problem Solving"];
-    defaults.forEach(s => {
-      if (!updated.skills.includes(s)) updated.skills.push(s);
-    });
+    const defaults = ["JavaScript", "TypeScript", "React", "Next.js", "Node.js", "SQL", "Git", "Problem Solving", "Leadership", "Communication"];
+    defaults.forEach(s => { if (!updated.skills.includes(s)) updated.skills.push(s); });
   }
-
-  if (lower.includes("experience") || lower.includes("bullets")) {
+  if (lower.includes("experience") || lower.includes("bullets") || lower.includes("action verbs") || lower.includes("quantify")) {
     if (!updated.experience.length || !updated.experience.some(e => e.title || e.bullets.length)) {
       updated.experience = [{
         title: "Software Engineer",
@@ -225,25 +228,22 @@ export function applySuggestion(data: ResumeData, suggestion: string): ResumeDat
         startDate: "Jan 2022",
         endDate: "Present",
         bullets: [
-          "Led development of key product features used by thousands of users.",
-          "Improved application performance by 30% through optimization and refactoring.",
-          "Collaborated with cross-functional teams to deliver projects on schedule.",
+          "Led development of key product features used by 10,000+ users.",
+          "Optimized application performance by 35% through refactoring and caching.",
+          "Delivered cross-functional projects on schedule with measurable business impact.",
         ],
       }];
     } else {
       updated.experience = updated.experience.map(job => ({
         ...job,
-        bullets: job.bullets.length
-          ? job.bullets.map(b => {
-              let t = b.trim();
-              if (!t.endsWith(".")) t += ".";
-              return t.charAt(0).toUpperCase() + t.slice(1);
-            })
-          : ["Delivered impactful results in this role."],
+        bullets: job.bullets.map(b => {
+          let t = b.trim();
+          if (!t.endsWith(".")) t += ".";
+          return t.charAt(0).toUpperCase() + t.slice(1);
+        }),
       }));
     }
   }
-
   if (lower.includes("education")) {
     if (!updated.education.some(e => e.degree)) {
       updated.education = [{ degree: "Bachelor's Degree", institution: "University Name", year: "2020" }];
