@@ -7,33 +7,31 @@ export function Header() {
   const pathname = usePathname();
 
   return (
-    <header className="border-b bg-white/80 backdrop-blur sticky top-0 z-50">
-      <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
-        <Link href="/" className="flex items-center gap-2 font-bold text-xl">
-          <span className="text-blue-600">📄</span>
+    <header className="bg-white border-b border-slate-200 sticky top-0 z-50 shadow-sm">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+        <Link href="/" className="flex items-center gap-2 font-semibold text-lg text-slate-900">
+          <span className="text-blue-600 text-xl">✨</span>
           ResumeForge
         </Link>
 
-        <nav className="hidden md:flex items-center gap-6 text-sm font-medium">
-          <Link href="/templates" className={pathname === "/templates" ? "text-blue-600" : "text-gray-600 hover:text-gray-900"}>
+        <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-slate-600">
+          <Link href="/templates" className={pathname === "/templates" ? "text-blue-600" : "hover:text-slate-900"}>
             Templates
           </Link>
-          <Link href="/pricing" className={pathname === "/pricing" ? "text-blue-600" : "text-gray-600 hover:text-gray-900"}>
+          <Link href="/pricing" className={pathname === "/pricing" ? "text-blue-600" : "hover:text-slate-900"}>
             Pricing
           </Link>
-          <Link href="/dashboard" className={pathname === "/dashboard" ? "text-blue-600" : "text-gray-600 hover:text-gray-900"}>
+          <Link href="/dashboard" className={pathname === "/dashboard" ? "text-blue-600" : "hover:text-slate-900"}>
             Dashboard
           </Link>
         </nav>
 
-        <div className="flex items-center gap-3">
-          <Link
-            href="/editor"
-            className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition"
-          >
-            Build Resume
-          </Link>
-        </div>
+        <Link
+          href="/editor"
+          className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium shadow-sm"
+        >
+          Build Resume
+        </Link>
       </div>
     </header>
   );
