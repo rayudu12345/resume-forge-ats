@@ -8,19 +8,31 @@ import Link from "next/link";
 export default function EditorClient() {
   const searchParams = useSearchParams();
   const templateId = searchParams.get("template") || "classic-ats";
+  const imported = searchParams.get("imported");
   const template = TEMPLATES.find((t) => t.id === templateId) || TEMPLATES[0];
 
   const [data, setData] = useState<ResumeData>(DEFAULT_RESUME);
   const [isPremium] = useState(false);
 
   useEffect(() => {
+    // Prefer imported resume if coming from upload
+    if (imported === "1") {
+      const importedData = localStorage.getItem("imported-resume");
+      if (importedData) {
+        try {
+          setData(JSON.parse(importedData));
+          return;
+        } catch {}
+      }
+    }
+
     const saved = localStorage.getItem("resume-draft");
     if (saved) {
       try {
         setData(JSON.parse(saved));
       } catch {}
     }
-  }, []);
+  }, [imported]);
 
   const saveDraft = () => {
     localStorage.setItem("resume-draft", JSON.stringify(data));
@@ -51,9 +63,13 @@ export default function EditorClient() {
           <p className="text-sm text-gray-500">
             Template: <span className="font-medium">{template.name}</span>
             {!template.isFree && <span className="ml-2 text-amber-600">(Premium)</span>}
+            {imported === "1" && <span className="ml-2 text-emerald-600">(Imported)</span>}
           </p>
         </div>
         <div className="flex gap-3">
+          <Link href="/upload" className="px-4 py-2 border rounded-lg hover:bg-gray-50 text-sm">
+            Upload Resume
+          </Link>
           <button
             onClick={saveDraft}
             className="flex items-center gap-2 px-4 py-2 border rounded-lg hover:bg-gray-50"
