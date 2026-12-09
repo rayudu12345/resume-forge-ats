@@ -96,8 +96,6 @@ function extractSection(text: string, headings: string[]): string {
 
 function parseExperience(section: string) {
   if (!section) return [];
-
-  // Split on job/project blocks more intelligently
   const lines = section.split("\n").map(l => l.trim()).filter(Boolean);
   const jobs: any[] = [];
   let current: any = null;
@@ -109,33 +107,22 @@ function parseExperience(section: string) {
     if (looksLikeTitle && (!current || current.bullets.length > 0)) {
       if (current) jobs.push(current);
       const parts = line.split(/[|\u2013\u2014\-]/).map(p => p.trim());
-      current = {
-        title: parts[0] || "",
-        company: parts[1] || "",
-        location: "",
-        startDate: "",
-        endDate: "",
-        bullets: [] as string[],
-      };
+      current = { title: parts[0] || "", company: parts[1] || "", location: "", startDate: "", endDate: "", bullets: [] as string[] };
     } else if (isBullet && current) {
       const clean = line.replace(/^[\u2022\-\*\u25cf\s]+/, "").trim();
       if (clean.length > 10) current.bullets.push(clean);
-    } else if (current && line.length > 20 && !line.toLowerCase().includes("technologies:") && !line.toLowerCase().includes("duration:")) {
-      // Treat long non-title lines as bullets if they look like achievements
-      if (line.length > 30) current.bullets.push(line.replace(/^[\u2022\-\s]+/, ""));
+    } else if (current && line.length > 30 && !line.toLowerCase().includes("technologies:") && !line.toLowerCase().includes("duration:")) {
+      current.bullets.push(line.replace(/^[\u2022\-\s]+/, ""));
     }
   }
   if (current) jobs.push(current);
-
   return jobs.filter(j => j.title || j.bullets.length).slice(0, 6);
 }
 
 function parseEducation(section: string) {
   if (!section) return [];
   return section.split("\n").map(l => l.trim()).filter(Boolean).slice(0, 4).map(line => ({
-    degree: line,
-    institution: "",
-    year: "",
+    degree: line, institution: "", year: "",
   }));
 }
 
@@ -170,23 +157,16 @@ export function scoreResume(data: ResumeData): ResumeScore {
   score = Math.min(100, score);
   const grade = score >= 85 ? "Excellent" : score >= 70 ? "Good" : score >= 50 ? "Average" : "Needs Work";
 
-  if (score < 85) {
-    suggestions.push("Keep bullets short, action-oriented, and quantified.");
-  }
+  if (score < 85) suggestions.push("Keep bullets short, action-oriented, and quantified.");
 
   return { score, grade, suggestions: suggestions.slice(0, 6) };
 }
 
 export function improveResume(data: ResumeData): ResumeData {
   const improved = JSON.parse(JSON.stringify(data)) as ResumeData;
-
-  if (improved.summary && improved.summary.length > 40) {
-    let s = improved.summary.trim();
-    if (!s.endsWith(".")) s += ".";
-    improved.summary = s;
+  if (improved.summary && improved.summary.length > 40 && !improved.summary.endsWith(".")) {
+    improved.summary = improved.summary.trim() + ".";
   }
-
-  // Only lightly clean bullets — do NOT force "Delivered" prefix
   improved.experience = improved.experience.map(job => ({
     ...job,
     bullets: job.bullets.map(b => {
@@ -196,12 +176,83 @@ export function improveResume(data: ResumeData): ResumeData {
       return bullet.charAt(0).toUpperCase() + bullet.slice(1);
     }).filter(b => b.length > 5),
   }));
-
   improved.skills = [...new Set(improved.skills.map(s => s.trim()).filter(Boolean))];
   return improved;
 }
 
-// Premium check (client-side demo)
+// Apply a specific suggestion with one click
+export function applySuggestion(data: ResumeData, suggestion: string): ResumeData {
+  const updated = JSON.parse(JSON.stringify(data)) as ResumeData;
+  const lower = suggestion.toLowerCase();
+
+  if (lower.includes("full name")) {
+    if (!updated.personal.name || updated.personal.name === "Your Name") {
+      updated.personal.name = "Your Full Name";
+    }
+  }
+
+  if (lower.includes("email")) {
+    if (!updated.personal.email) updated.personal.email = "you@email.com";
+  }
+
+  if (lower.includes("phone")) {
+    if (!updated.personal.phone) updated.personal.phone = "+91 00000 00000";
+  }
+
+  if (lower.includes("linkedin")) {
+    if (!updated.personal.linkedin) updated.personal.linkedin = "linkedin.com/in/yourprofile";
+  }
+
+  if (lower.includes("summary")) {
+    if (!updated.summary || updated.summary.length < 80) {
+      updated.summary = "Results-driven professional with strong experience delivering scalable solutions. Skilled in modern technologies and focused on measurable impact, code quality, and cross-functional collaboration.";
+    }
+  }
+
+  if (lower.includes("skills")) {
+    const defaults = ["JavaScript", "TypeScript", "React", "Next.js", "Node.js", "SQL", "Git", "Problem Solving"];
+    defaults.forEach(s => {
+      if (!updated.skills.includes(s)) updated.skills.push(s);
+    });
+  }
+
+  if (lower.includes("experience") || lower.includes("bullets")) {
+    if (!updated.experience.length || !updated.experience.some(e => e.title || e.bullets.length)) {
+      updated.experience = [{
+        title: "Software Engineer",
+        company: "Company Name",
+        location: "",
+        startDate: "Jan 2022",
+        endDate: "Present",
+        bullets: [
+          "Led development of key product features used by thousands of users.",
+          "Improved application performance by 30% through optimization and refactoring.",
+          "Collaborated with cross-functional teams to deliver projects on schedule.",
+        ],
+      }];
+    } else {
+      updated.experience = updated.experience.map(job => ({
+        ...job,
+        bullets: job.bullets.length
+          ? job.bullets.map(b => {
+              let t = b.trim();
+              if (!t.endsWith(".")) t += ".";
+              return t.charAt(0).toUpperCase() + t.slice(1);
+            })
+          : ["Delivered impactful results in this role."],
+      }));
+    }
+  }
+
+  if (lower.includes("education")) {
+    if (!updated.education.some(e => e.degree)) {
+      updated.education = [{ degree: "Bachelor's Degree", institution: "University Name", year: "2020" }];
+    }
+  }
+
+  return updated;
+}
+
 export function isPremiumUser(email?: string): boolean {
   if (!email) return false;
   const premiumEmails = ["changalrayudu.d@gmail.com"];
