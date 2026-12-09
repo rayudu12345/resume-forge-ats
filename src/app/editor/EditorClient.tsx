@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { DEFAULT_RESUME, TEMPLATES, ResumeData } from "@/lib/data";
-import { scoreResume, improveResume, isPremiumUser, type ResumeScore } from "@/lib/resumeParser";
+import { scoreResume, improveResume, applySuggestion, isPremiumUser, type ResumeScore } from "@/lib/resumeParser";
 import Link from "next/link";
 
 export default function EditorClient() {
@@ -60,8 +60,12 @@ export default function EditorClient() {
       const improved = improveResume(data);
       setData(improved);
       setImproving(false);
-      alert("Improvements applied. Review the cleaned bullets and summary.");
-    }, 500);
+    }, 400);
+  };
+
+  const handleSuggestionClick = (suggestion: string) => {
+    const updated = applySuggestion(data, suggestion);
+    setData(updated);
   };
 
   const updatePersonal = (field: string, value: string) => {
@@ -130,13 +134,21 @@ export default function EditorClient() {
             </div>
           </div>
           <div className="md:col-span-2 bg-white border rounded-2xl p-5">
-            <p className="font-semibold text-slate-900 mb-2">Suggestions</p>
+            <p className="font-semibold text-slate-900 mb-2">Suggestions <span className="text-xs font-normal text-slate-500">(click to apply)</span></p>
             {scoreData.suggestions.length === 0 ? (
               <p className="text-sm text-emerald-700">Looks strong.</p>
             ) : (
-              <ul className="text-sm text-slate-700 space-y-1">
+              <ul className="text-sm text-slate-700 space-y-1.5">
                 {scoreData.suggestions.map((s, i) => (
-                  <li key={i}>• {s}</li>
+                  <li key={i}>
+                    <button
+                      type="button"
+                      onClick={() => handleSuggestionClick(s)}
+                      className="text-left w-full hover:bg-slate-50 hover:text-blue-700 px-2 py-1 rounded transition"
+                    >
+                      • {s}
+                    </button>
+                  </li>
                 ))}
               </ul>
             )}
