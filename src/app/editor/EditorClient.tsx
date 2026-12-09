@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { DEFAULT_RESUME, TEMPLATES, ResumeData } from "@/lib/data";
+import { scoreResume, type ResumeScore } from "@/lib/resumeParser";
 import Link from "next/link";
 
 export default function EditorClient() {
@@ -13,14 +14,16 @@ export default function EditorClient() {
 
   const [data, setData] = useState<ResumeData>(DEFAULT_RESUME);
   const [isPremium] = useState(false);
+  const [scoreData, setScoreData] = useState<ResumeScore | null>(null);
 
   useEffect(() => {
-    // Prefer imported resume if coming from upload
     if (imported === "1") {
       const importedData = localStorage.getItem("imported-resume");
       if (importedData) {
         try {
-          setData(JSON.parse(importedData));
+          const parsed = JSON.parse(importedData);
+          setData(parsed);
+          setScoreData(scoreResume(parsed));
           return;
         } catch {}
       }
@@ -29,10 +32,16 @@ export default function EditorClient() {
     const saved = localStorage.getItem("resume-draft");
     if (saved) {
       try {
-        setData(JSON.parse(saved));
+        const parsed = JSON.parse(saved);
+        setData(parsed);
+        setScoreData(scoreResume(parsed));
       } catch {}
     }
   }, [imported]);
+
+  useEffect(() => {
+    setScoreData(scoreResume(data));
+  }, [data]);
 
   const saveDraft = () => {
     localStorage.setItem("resume-draft", JSON.stringify(data));
@@ -55,9 +64,15 @@ export default function EditorClient() {
     }));
   };
 
+  const scoreColor =
+    !scoreData ? "bg-slate-200" :
+    scoreData.score >= 85 ? "bg-emerald-500" :
+    scoreData.score >= 70 ? "bg-blue-500" :
+    scoreData.score >= 50 ? "bg-amber-500" : "bg-rose-500";
+
   return (
     <div className="max-w-7xl mx-auto px-4 py-8">
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
           <h1 className="text-2xl font-bold">Resume Editor</h1>
           <p className="text-sm text-gray-500">
@@ -66,24 +81,48 @@ export default function EditorClient() {
             {imported === "1" && <span className="ml-2 text-emerald-600">(Imported)</span>}
           </p>
         </div>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           <Link href="/upload" className="px-4 py-2 border rounded-lg hover:bg-gray-50 text-sm">
             Upload Resume
           </Link>
-          <button
-            onClick={saveDraft}
-            className="flex items-center gap-2 px-4 py-2 border rounded-lg hover:bg-gray-50"
-          >
-            💾 Save Draft
+          <button onClick={saveDraft} className="px-4 py-2 border rounded-lg hover:bg-gray-50 text-sm">
+            Save Draft
           </button>
           <button
             onClick={handleDownload}
-            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm"
           >
-            {isPremium ? "⬇️" : "🔒"} Download PDF
+            {isPremium ? "Download PDF" : "Download (Locked)"}
           </button>
         </div>
       </div>
+
+      {/* Score + AI Suggestions */}
+      {scoreData && (
+        <div className="mb-6 grid md:grid-cols-3 gap-4">
+          <div className="bg-white border rounded-2xl p-5 flex items-center gap-4">
+            <div className={`w-16 h-16 rounded-full ${scoreColor} text-white flex items-center justify-center text-xl font-bold`}>
+              {scoreData.score}
+            </div>
+            <div>
+              <p className="text-sm text-slate-500">Resume Score</p>
+              <p className="font-semibold text-lg">{scoreData.grade}</p>
+            </div>
+          </div>
+          <div className="md:col-span-2 bg-white border rounded-2xl p-5">
+            <p className="font-semibold text-slate-900 mb-2">AI Improvement Suggestions</p>
+            {scoreData.suggestions.length === 0 ? (
+              <p className="text-sm text-emerald-700">Great job! Your resume looks strong.</p>
+            ) : (
+              <ul className="text-sm text-slate-700 space-y-1">
+                {scoreData.suggestions.map((s, i) => (
+                  <li key={i}>• {s}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
 
       <div className="grid lg:grid-cols-2 gap-8">
         <div className="bg-white rounded-2xl border p-6 space-y-6">
