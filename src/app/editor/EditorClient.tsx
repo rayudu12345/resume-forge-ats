@@ -81,6 +81,13 @@ export default function EditorClient() {
     scoreData.score >= 70 ? "bg-blue-500" :
     scoreData.score >= 50 ? "bg-amber-500" : "bg-rose-500";
 
+  const contactParts = [
+    data.personal.email,
+    data.personal.phone,
+    data.personal.location,
+    data.personal.linkedin,
+  ].filter(Boolean);
+
   return (
     <div className="max-w-7xl mx-auto px-4 py-8">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
@@ -142,6 +149,7 @@ export default function EditorClient() {
       )}
 
       <div className="grid lg:grid-cols-2 gap-8">
+        {/* Editor */}
         <div className="bg-white rounded-2xl border p-6 space-y-6">
           <h2 className="font-semibold text-lg">Personal Information</h2>
           <div className="grid grid-cols-2 gap-4">
@@ -171,42 +179,82 @@ export default function EditorClient() {
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl border p-8 shadow-sm">
-          <div className="max-w-md mx-auto font-sans text-sm leading-relaxed">
-            <h2 className="text-2xl font-bold">{data.personal.name}</h2>
-            <p className="text-gray-600 mb-4">
-              {data.personal.email} | {data.personal.phone} | {data.personal.location}
-            </p>
+        {/* Attractive ATS Preview */}
+        <div className="bg-white rounded-2xl border shadow-sm overflow-hidden">
+          <div className="bg-slate-900 text-white px-8 py-6">
+            <h2 className="text-2xl font-semibold tracking-tight">{data.personal.name || "Your Name"}</h2>
+            {contactParts.length > 0 && (
+              <p className="text-slate-300 text-sm mt-1.5">
+                {contactParts.join("  ·  ")}
+              </p>
+            )}
+          </div>
 
+          <div className="p-8 font-serif text-[13.5px] leading-relaxed text-slate-800">
             {data.summary && (
-              <>
-                <h3 className="font-bold uppercase text-xs tracking-wider border-b pb-1 mb-2">Summary</h3>
-                <p className="mb-4">{data.summary}</p>
-              </>
+              <section className="mb-6">
+                <h3 className="text-xs font-bold uppercase tracking-widest text-slate-500 border-b border-slate-200 pb-1 mb-3">
+                  Summary
+                </h3>
+                <p className="text-slate-700">{data.summary}</p>
+              </section>
             )}
 
-            <h3 className="font-bold uppercase text-xs tracking-wider border-b pb-1 mb-2">Experience</h3>
-            {data.experience.map((job, i) => (
-              <div key={i} className="mb-3">
-                <div className="flex justify-between font-medium">
-                  <span>{job.title} | {job.company}</span>
-                  <span className="text-gray-500 text-xs">{job.startDate} – {job.endDate}</span>
-                </div>
-                <ul className="list-disc list-inside text-gray-700 mt-1">
-                  {job.bullets.map((b, j) => (
-                    <li key={j}>{b}</li>
-                  ))}
-                </ul>
-              </div>
-            ))}
+            {data.experience.some(j => j.title || j.company) && (
+              <section className="mb-6">
+                <h3 className="text-xs font-bold uppercase tracking-widest text-slate-500 border-b border-slate-200 pb-1 mb-3">
+                  Experience
+                </h3>
+                {data.experience.map((job, i) => (
+                  <div key={i} className="mb-4 last:mb-0">
+                    <div className="flex justify-between items-baseline">
+                      <p className="font-semibold text-slate-900">
+                        {job.title}{job.company ? ` — ${job.company}` : ""}
+                      </p>
+                      {(job.startDate || job.endDate) && (
+                        <p className="text-xs text-slate-500 whitespace-nowrap">
+                          {job.startDate} – {job.endDate || "Present"}
+                        </p>
+                      )}
+                    </div>
+                    {job.bullets.length > 0 && (
+                      <ul className="mt-1.5 space-y-0.5 text-slate-700">
+                        {job.bullets.map((b, j) => (
+                          <li key={j} className="flex gap-2">
+                            <span className="text-slate-400">•</span>
+                            <span>{b}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                ))}
+              </section>
+            )}
 
-            <h3 className="font-bold uppercase text-xs tracking-wider border-b pb-1 mb-2 mt-4">Education</h3>
-            {data.education.map((edu, i) => (
-              <p key={i}>{edu.degree} — {edu.institution} ({edu.year})</p>
-            ))}
+            {data.education.some(e => e.degree) && (
+              <section className="mb-6">
+                <h3 className="text-xs font-bold uppercase tracking-widest text-slate-500 border-b border-slate-200 pb-1 mb-3">
+                  Education
+                </h3>
+                {data.education.map((edu, i) => (
+                  <p key={i} className="text-slate-700 mb-1">
+                    <span className="font-medium">{edu.degree}</span>
+                    {edu.institution && ` — ${edu.institution}`}
+                    {edu.year && ` (${edu.year})`}
+                  </p>
+                ))}
+              </section>
+            )}
 
-            <h3 className="font-bold uppercase text-xs tracking-wider border-b pb-1 mb-2 mt-4">Skills</h3>
-            <p>{data.skills.join(", ")}</p>
+            {data.skills.length > 0 && (
+              <section>
+                <h3 className="text-xs font-bold uppercase tracking-widest text-slate-500 border-b border-slate-200 pb-1 mb-3">
+                  Skills
+                </h3>
+                <p className="text-slate-700">{data.skills.join(" · ")}</p>
+              </section>
+            )}
           </div>
         </div>
       </div>
