@@ -16,6 +16,7 @@ export default function EditorClient() {
   const [isPremium, setIsPremium] = useState(false);
   const [scoreData, setScoreData] = useState<ResumeScore | null>(null);
   const [improving, setImproving] = useState(false);
+  const [aiStatus, setAiStatus] = useState("");
 
   useEffect(() => {
     let loaded = DEFAULT_RESUME;
@@ -40,6 +41,38 @@ export default function EditorClient() {
     setIsPremium(isPremiumUser(data.personal.email));
   }, [data]);
 
+  const callAI = async (mode: "full" | "suggestion", suggestion?: string) => {
+    setImproving(true);
+    setAiStatus("Calling free AI…");
+    try {
+      const res = await fetch("/api/ai-improve", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ data, mode, suggestion }),
+      });
+      const json = await res.json();
+      if (json.improved) {
+        setData(json.improved);
+        setAiStatus("AI improved successfully");
+        setTimeout(() => setAiStatus(""), 2000);
+        return true;
+      }
+      throw new Error(json.error || "AI failed");
+    } catch {
+      // Fallback to rule-based
+      if (mode === "full") {
+        setData(improveResume(data));
+      } else if (suggestion) {
+        setData(applySuggestion(data, suggestion));
+      }
+      setAiStatus("Used offline improvements (add GEMINI_API_KEY for real AI)");
+      setTimeout(() => setAiStatus(""), 3000);
+      return false;
+    } finally {
+      setImproving(false);
+    }
+  };
+
   const saveDraft = () => {
     localStorage.setItem("resume-draft", JSON.stringify(data));
     alert("Draft saved locally!");
@@ -54,19 +87,9 @@ export default function EditorClient() {
     alert("Premium download enabled. In production this would generate the PDF.");
   };
 
-  const handleImprove = () => {
-    setImproving(true);
-    setTimeout(() => {
-      const improved = improveResume(data);
-      setData(improved);
-      setImproving(false);
-    }, 400);
-  };
+  const handleImprove = () => callAI("full");
 
-  const handleSuggestionClick = (suggestion: string) => {
-    const updated = applySuggestion(data, suggestion);
-    setData(updated);
-  };
+  const handleSuggestionClick = (suggestion: string) => callAI("suggestion", suggestion);
 
   const updatePersonal = (field: string, value: string) => {
     setData((prev) => ({
@@ -98,6 +121,7 @@ export default function EditorClient() {
             {isPremium && <span className="ml-2 text-emerald-600 font-medium">Premium</span>}
             {imported === "1" && <span className="ml-2 text-emerald-600">(Imported)</span>}
           </p>
+          {aiStatus && <p className="text-xs text-blue-600 mt-1">{aiStatus}</p>}
         </div>
         <div className="flex flex-wrap gap-3">
           <Link href="/upload" className="px-4 py-2 border rounded-lg hover:bg-gray-50 text-sm">
@@ -134,7 +158,7 @@ export default function EditorClient() {
             </div>
           </div>
           <div className="md:col-span-2 bg-white border rounded-2xl p-5">
-            <p className="font-semibold text-slate-900 mb-2">Suggestions <span className="text-xs font-normal text-slate-500">(click to apply)</span></p>
+            <p className="font-semibold text-slate-900 mb-2">Suggestions <span className="text-xs font-normal text-slate-500">(click to AI-improve)</span></p>
             {scoreData.suggestions.length === 0 ? (
               <p className="text-sm text-emerald-700">Looks strong.</p>
             ) : (
@@ -144,7 +168,8 @@ export default function EditorClient() {
                     <button
                       type="button"
                       onClick={() => handleSuggestionClick(s)}
-                      className="text-left w-full hover:bg-slate-50 hover:text-blue-700 px-2 py-1 rounded transition"
+                      disabled={improving}
+                      className="text-left w-full hover:bg-slate-50 hover:text-blue-700 px-2 py-1 rounded transition disabled:opacity-50"
                     >
                       • {s}
                     </button>
